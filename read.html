@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reading | BookSphere</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <button id="fullscreen-button">Full Screen</button>
+    <div class="pdf-viewer-container">
+        <iframe id="pdf-viewer" src="" frameborder="0"></iframe>
+    </div>
+
+    <script type="module">
+        import { db } from './js/firebase-config.js';
+        import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const params = new URLSearchParams(window.location.search);
+        const bookId = params.get('bookId');
+
+        async function loadBook() {
+            if (!bookId) return;
+            const docRef = doc(db, "books", bookId);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                const book = docSnap.data();
+                const viewer = document.getElementById('pdf-viewer');
+
+                // Ensure the link is embeddable. If it's a drive view link, we might need to adjust it, 
+                // but assuming Admin puts the correct embed link from Drive.
+                viewer.src = book.embedLink;
+            } else {
+                alert('Book not found');
+            }
+        }
+
+        loadBook();
+
+        // Fullscreen logic
+        document.getElementById('fullscreen-button').addEventListener('click', () => {
+            const viewer = document.getElementById('pdf-viewer');
+            if (viewer.requestFullscreen) viewer.requestFullscreen();
+        });
+    </script>
+</body>
+
+</html>

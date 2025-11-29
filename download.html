@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3325043025817377" crossorigin="anonymous"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google-adsense-account" content="ca-pub-3325043025817377">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>">
+    <link rel="stylesheet" href="css/style.css">
+    <title>Download Page</title>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <nav>
+                <div class="logo">
+                    <a href="index.html#home"><span class="logo-icon">📚</span><span class="text">Book Sphere</span></a>
+                </div>
+                <div class="nav-links" id="nav-links">
+                    <a href="index.html">Home</a>
+                    <a href="index.html#featured-books">Books</a>
+                    <a href="index.html#categories">Categories</a>
+                    <a href="about.html">About</a>
+                    <a href="index.html#contactus">Contact</a>
+                </div>
+                <div class="theme-toggle" id="theme-toggle">🌙</div>
+                <div class="menu-toggle" id="menu-toggle">☰</div>
+            </nav>
+        </div>
+    </header>
+
+    <div class="download-book">
+        <h2 class="title" id="d-title">Loading...</h2>
+        <img src="" alt="Book Cover" class="book-cover" id="d-cover">
+        <h3 class="quote" id="d-quote">...</h3>
+        
+        <div class="buttons">
+            <h2>JOIN OUR WHATSAPP GROUP</h2>
+            <div class="whatsapp"><a href="https://www.whatsapp.com/channel/0029Vb5vL9LDuMRmc0mNvs3T"><button class="link-btn1"><h3>Whatsapp Channel</h3></button></a></div>
+            
+            <h2>Join Our Facebook Group</h2>
+            <div class="facebook"><a href="https://www.facebook.com/groups/1438827183755412"><button class="link-btn2"><h3>Facebook Group</h3></button></a></div>
+            
+            <h2>Click Here to Download PDF</h2>
+            <div class="download">
+                <button class="link-btn3" id="dl-btn"><h3>Click Here to Download PDF</h3></button>
+                <div class="n-box" style="border: 1px solid; margin-top: 10px;">
+                    <b><p class="k" style="color: red; padding-top: 5px;">⚠ Note:</p></b>
+                    <p class="note"> The PDF file will open automatically after 10 seconds after clicking.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container" style="margin-bottom: 4rem;">
+        <h2 class="section-title" id="related-title">✨ Related Books</h2>
+        <div class="books-grid" id="related-books-grid">
+            </div>
+        
+        <div id="see-more-container" style="text-align: center; margin-top: 2rem; display: none;">
+            <button id="see-more-btn" class="admin-btn" style="padding: 12px 30px; font-size: 1rem; border-radius: 50px;">
+                See More
+            </button>
+        </div>
+    </div>
+
+    <footer>
+        <div class="container"><div class="copyright">© 2025 BookSphere Bookstore. All rights reserved.</div></div>
+    </footer>
+
+    <script type="module">
+        import { db } from './js/firebase-config.js';
+        import { doc, getDoc, collection, query, where, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        
+        const bookId = new URLSearchParams(window.location.search).get('bookId');
+        let downloadLink = "";
+        
+        // 1. Load the Current Book
+        async function init() {
+            if(!bookId) { window.location.href = 'index.html'; return; }
+            
+            const snap = await getDoc(doc(db, "books", bookId));
+            
+            if(snap.exists()) {
+                const b = snap.data();
+                
+                // Populate UI
+                document.getElementById('d-title').textContent = b.title;
+                document.getElementById('d-cover').src = b.cover;
+                document.getElementById('d-quote').textContent = `BookSphere provides you the free PDF of "${b.title}". Click below to download.`;
+                downloadLink = b.downloadLink;
+
+                // Load Related Books based on the first category
+                if (b.categories && b.categories.length > 0) {
+                    const primaryCategory = b.categories[0];
+                    loadRelatedBooks(primaryCategory, bookId);
+                    
+                    // Setup "See More" Button
+                    const seeMoreContainer = document.getElementById('see-more-container');
+                    const seeMoreBtn = document.getElementById('see-more-btn');
+                    
+                    seeMoreBtn.textContent = `See All "${primaryCategory}" Books`;
+                    seeMoreBtn.onclick = () => {
+                        window.location.href = `index.html?category=${primaryCategory}#featured-books`;
+                    };
+                    seeMoreContainer.style.display = 'block';
+
+                } else {
+                    document.getElementById('related-books-grid').innerHTML = '<p style="padding-left:10px">No related books found.</p>';
+                }
+            }
+        }
+        init();
+
+        // 2. Load Related Books Logic
+        async function loadRelatedBooks(category, currentId) {
+            const grid = document.getElementById('related-books-grid');
+            document.getElementById('related-title').textContent = `✨ More ${category} Books`;
+            grid.innerHTML = '<p>Loading recommendations...</p>';
+
+            try {
+                // Fetch up to 10 books in the same category
+                const q = query(collection(db, "books"), where("categories", "array-contains", category), limit(10));
+                const snap = await getDocs(q);
+                
+                grid.innerHTML = ''; // Clear loading text
+                let count = 0;
+
+                snap.forEach(d => {
+                    // Don't show the book we are currently looking at, and limit to 4 suggestions
+                    if (d.id !== currentId && count < 4) {
+                        const book = { id: d.id, ...d.data() };
+                        grid.appendChild(createCard(book));
+                        count++;
+                    }
+                });
+
+                if (count === 0) {
+                    grid.innerHTML = '<p>No other books found in this category.</p>';
+                }
+
+            } catch (error) {
+                console.error(error);
+                grid.innerHTML = '<p>Could not load related books.</p>';
+            }
+        }
+
+        // 3. Helper to Create Card (Same style as Index)
+        function createCard(book) {
+            const div = document.createElement('div');
+            div.className = 'book-card';
+            div.innerHTML = `
+                <div class="book-cover">
+                    <div class="book-cover-image" style="background-image: url('${book.cover}')"></div>
+                </div>
+                <div class="book-info">
+                    <h3 class="book-title">${book.title}</h3>
+                    <p class="book-author">by ${book.author}</p>
+                    <div class="button-container">
+                        <button class="download-btn" onclick="window.location.href='download.html?bookId=${book.id}'">Download</button>
+                    </div>
+                </div>
+            `;
+            return div;
+        }
+
+        // 4. Download Timer Logic
+        let clickCount = 0;
+        let isTimerRunning = false;
+
+        document.getElementById('dl-btn').onclick = () => {
+            if(isTimerRunning) return;
+            clickCount++;
+            if(clickCount >= 3) { showPopup(); return; }
+            
+            isTimerRunning = true;
+            let timer = 10;
+            const btn = document.getElementById('dl-btn');
+            const originalText = btn.innerHTML;
+            
+            const interval = setInterval(() => {
+                btn.innerHTML = `<h3>Starting in ${timer}...</h3>`;
+                timer--;
+                if(timer < 0) {
+                    clearInterval(interval);
+                    window.open(downloadLink, '_blank');
+                    btn.innerHTML = originalText;
+                    isTimerRunning = false;
+                }
+            }, 1000);
+        };
+
+        function showPopup() {
+            const div = document.createElement('div');
+            div.className = 'popup';
+            div.innerHTML = `<div class="popup-content"><p>Download failed? <a href="${downloadLink}" target="_blank">Click here</a></p><button onclick="this.parentElement.parentElement.remove()">Close</button></div>`;
+            document.body.appendChild(div);
+        }
+    </script>
+    <script type="module" src="js/script.js"></script>
+</body>
+</html>
